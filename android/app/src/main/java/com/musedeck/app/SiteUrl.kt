@@ -25,8 +25,15 @@ fun normalizeSiteUrl(raw: String?): String? {
             // "localhost:8080" / "127.0.0.1:3000" adalah host:port,
             // bukan skema; selain itu skema asing ditolak.
             val beforeColon = text.substringBefore(':')
+            val afterColon = text.substringAfter(':')
             if (beforeColon == "localhost" ||
-                beforeColon.all { it.isDigit() || it == '.' }
+                beforeColon.all { it.isDigit() || it == '.' } ||
+                // domain:port[/jalur] juga host, bukan skema.
+                (beforeColon.contains('.') &&
+                    afterColon.takeWhile { it.isDigit() }.isNotEmpty() &&
+                    (afterColon.length ==
+                        afterColon.takeWhile { it.isDigit() }.length ||
+                        afterColon[afterColon.takeWhile { it.isDigit() }.length] == '/'))
             ) {
                 "https://$text"
             } else {

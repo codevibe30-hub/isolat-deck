@@ -101,7 +101,7 @@ class MediaPermissionsTest {
         assertNull(parseMediaPermissionEntry(key, null))
         assertNull(
             parseMediaPermissionEntry(
-                mediaPermissionKey("akun-1", "evil.com", MediaKind.AUDIO), "ALWAYS"
+                mediaPermissionKey("akun-1", "tanpatitik", MediaKind.AUDIO), "ALWAYS"
             )
         )
         assertNull(parseMediaPermissionEntry("accounts", "ALWAYS"))
