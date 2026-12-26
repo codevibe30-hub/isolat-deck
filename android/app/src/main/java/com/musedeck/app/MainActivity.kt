@@ -2864,7 +2864,7 @@ class MainActivity : AppCompatActivity() {
                         ViewGroup.LayoutParams.MATCH_PARENT))
                 blockedOverlay.bringToFront()
             }
-            web.loadUrl(siteUrlFor(id).ifBlank { "about:blank" })
+            web.loadUrl(siteUrlFor(job.account.id).ifBlank { "about:blank" })
             var waited = 0
             val poll = object : Runnable {
                 override fun run() {
