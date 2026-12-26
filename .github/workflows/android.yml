@@ -50,14 +50,14 @@ jobs:
           APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -1)
           echo "APK=$APK"
           mkdir -p release-assets
-          cp "$APK" release-assets/IsolatDeck-v1.0.1-android.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release-assets/IsolatDeck-v1.0.1-android.apk | head -5
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release-assets/IsolatDeck-v1.0.1-android.apk | grep -q "package: name='com.kuro.isolatdeck'" || { echo "package salah"; exit 1; }
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release-assets/IsolatDeck-v1.0.1-android.apk | grep -q "versionName='1.0.1'" || { echo "versionName salah"; exit 1; }
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs release-assets/IsolatDeck-v1.0.1-android.apk
-          unzip -l release-assets/IsolatDeck-v1.0.1-android.apk | grep -E "classes.*\.dex" | head -5
+          cp "$APK" release-assets/IsolatDeck-v1.0.2-android.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release-assets/IsolatDeck-v1.0.2-android.apk | head -5
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release-assets/IsolatDeck-v1.0.2-android.apk | grep -q "package: name='com.kuro.isolatdeck'" || { echo "package salah"; exit 1; }
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release-assets/IsolatDeck-v1.0.2-android.apk | grep -q "versionName='1.0.2'" || { echo "versionName salah"; exit 1; }
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs release-assets/IsolatDeck-v1.0.2-android.apk
+          unzip -l release-assets/IsolatDeck-v1.0.2-android.apk | grep -E "classes.*\.dex" | head -5
           ls -la release-assets
-          md5sum release-assets/IsolatDeck-v1.0.1-android.apk
+          md5sum release-assets/IsolatDeck-v1.0.2-android.apk
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:

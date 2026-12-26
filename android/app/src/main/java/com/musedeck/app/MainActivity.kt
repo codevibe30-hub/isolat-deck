@@ -27,6 +27,7 @@ import android.util.Base64
 import android.provider.Settings
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
@@ -1254,7 +1255,17 @@ class MainActivity : AppCompatActivity() {
         rootFrame = frame
         ViewCompat.setOnApplyWindowInsetsListener(frame) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            // targetSdk 35 = edge-to-edge wajib: adjustResize tidak lagi
+            // menyusutkan jendela saat keyboard keluar, jadi inset IME
+            // harus ditangani sendiri. Padding bawah sebesar keyboard
+            // membuat WebView + bar bawah naik di atas keyboard dan
+            // kolom yang difokuskan tidak ketutup; keyboard ditutup,
+            // inset kembali ke system bar dan layout pulih sendiri.
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(
+                bars.left, bars.top, bars.right,
+                maxOf(bars.bottom, ime.bottom)
+            )
             insets
         }
         setContentView(frame)
@@ -1955,6 +1966,9 @@ class MainActivity : AppCompatActivity() {
             dashboardScroll.visibility = View.GONE
         }
         if (::webContainer.isInitialized) webContainer.visibility = View.VISIBLE
+        // Kembalikan fokus ke WebView aktif supaya ketukan pertama
+        // pada kolom input langsung memunculkan keyboard.
+        activeWebView()?.requestFocus()
         homeButton?.apply {
             setTextColor(accent)
             background = glassBg(18)
@@ -3285,6 +3299,7 @@ class MainActivity : AppCompatActivity() {
             )
         }
         blockedOverlay.bringToFront()
+        web.requestFocus()
         if (loadHome && !testNoHome && web.url == null) {
             val target = siteUrlFor(id)
             if (target.isNotBlank()) web.loadUrl(target)
@@ -3783,6 +3798,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
+    @SuppressLint("ClickableViewAccessibility")
     private fun configureWebView(
         web: WebView,
         accountId: String,
@@ -3808,6 +3824,22 @@ class MainActivity : AppCompatActivity() {
             )
         ) {
             androidx.webkit.WebSettingsCompat.setAlgorithmicDarkeningAllowed(web.settings, true)
+        }
+        // Keyboard: WebView harus bisa mengambil fokus sentuh.
+        // Tanpa ini fokus tertinggal di tombol dashboard/bar bawah
+        // sesudah pindah situs, dan mengetuk kolom input di halaman
+        // (mis. email login Claude) tidak memunculkan keyboard di
+        // sebagian perangkat. Sentuhan tetap diteruskan ke halaman
+        // (return false) supaya klik/fokus input web berjalan normal.
+        web.isFocusable = true
+        web.isFocusableInTouchMode = true
+        web.setOnTouchListener { v, event ->
+            if (event.actionMasked == MotionEvent.ACTION_DOWN &&
+                !v.hasFocus()
+            ) {
+                v.requestFocus()
+            }
+            false
         }
         web.webViewClient = DeckWebViewClient(accountId, isPopup)
         web.webChromeClient = DeckWebChromeClient(accountId)

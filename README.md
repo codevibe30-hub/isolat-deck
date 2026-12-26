@@ -17,6 +17,10 @@ sendiri oleh pengguna.
   chatgpt.com favicon-180, ikon manifest gemini.google.com di
   gstatic), dan ikon aplikasi adalah komposit ketiga logo asli
   itu di latar gelap.
+- Keyboard (v1.0.2): WebView mengambil fokus sentuh saat
+  diketuk/ditampilkan dan inset IME ditangani sendiri
+  (edge-to-edge targetSdk 35), jadi mengetuk kolom input
+  memunculkan keyboard dan kolomnya tidak ketutup bar bawah.
 - Tambah situs: nama + URL bebas (http/https; tanpa skema otomatis
   https://). Edit nama/URL dan hapus situs bisa.
 - Tambah banyak (bulk): nama dasar + URL + jumlah 1-100, penomoran
