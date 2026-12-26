@@ -6,6 +6,17 @@ dibangun atas perintah pemilik 2026-12-26: kartu bukan akun Muse,
 melainkan **situs terisolasi** dengan URL target web yang diisi
 sendiri oleh pengguna.
 
+- Preset bawaan (v1.0.1): Claude (claude.ai), ChatGPT
+  (chatgpt.com), Gemini (gemini.google.com) langsung ada sebagai
+  kartu terisolasi sendiri. Ditambahkan sekali jalan saja:
+  install-over tidak menimpa situs lama dan tidak menduplikat host
+  yang sudah ada, dan preset yang dihapus pengguna tidak hidup
+  lagi sendiri. Pilihan cepat Claude/ChatGPT/Gemini juga ada di
+  Tambah situs untuk akun kedua. Kartu preset memakai logo
+  asli brand dari domain resminya (claude.ai apple-touch-icon,
+  chatgpt.com favicon-180, ikon manifest gemini.google.com di
+  gstatic), dan ikon aplikasi adalah komposit ketiga logo asli
+  itu di latar gelap.
 - Tambah situs: nama + URL bebas (http/https; tanpa skema otomatis
   https://). Edit nama/URL dan hapus situs bisa.
 - Tambah banyak (bulk): nama dasar + URL + jumlah 1-100, penomoran

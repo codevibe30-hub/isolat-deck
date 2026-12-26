@@ -541,8 +541,30 @@ class MainActivity : AppCompatActivity() {
         if (mainUiStarted) return
         mainUiStarted = true
         lastNightMode = night
-        // Isolat Deck: tidak ada situs bawaan. Pengguna isi sendiri
-        // nama + URL lewat + Tambah situs di dashboard.
+        // Isolat Deck v1.0.1: preset Claude/ChatGPT/Gemini
+        // ditambahkan SEKALI jalan (penanda persisten di Store).
+        // Install baru = 3 kartu langsung ada; install-over =
+        // preset yang host-nya belum ada ditambahkan sesudah situs
+        // lama, situs lama tidak ditimpa/dihapus; sesudah penanda
+        // terpasang preset tidak pernah hidup lagi sendiri walau
+        // dihapus pengguna. HP tanpa multi-profile hanya dapat
+        // kartu pertama (isolasi profil tidak aman di sana).
+        if (!store.presetSitesSeeded) {
+            val toSeed = presetsToSeed(
+                accounts.map { it.url }, alreadySeeded = false)
+            val allowed = if (multiProfileSupported) toSeed
+                else toSeed.take((1 - accounts.size).coerceAtLeast(0))
+            for (preset in allowed) {
+                accounts.add(Account(
+                    UUID.randomUUID().toString(), preset.name,
+                    url = preset.url))
+            }
+            store.presetSitesSeeded = true
+            if (activeAccountId == null) {
+                activeAccountId = accounts.firstOrNull()?.id
+                store.activeAccountId = activeAccountId
+            }
+        }
         store.saveAccounts(accounts)
         buildUi()
         renderAccounts()
@@ -1010,7 +1032,7 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         heading.addView(ImageView(this).apply {
-            setImageResource(R.drawable.logo_deck_kucing)
+            setImageResource(R.drawable.logo_isolat_deck)
             scaleType = ImageView.ScaleType.CENTER_CROP
             contentDescription = "Logo Isolat Deck"
             layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
@@ -1954,6 +1976,44 @@ class MainActivity : AppCompatActivity() {
         accounts.firstOrNull { it.id == accountId }?.url.orEmpty()
 
     /**
+     * Logo asli brand untuk kartu preset (perintah pemilik
+     * 2026-12-26 "Logo asli"): aset resmi dari domain masing-masing
+     * (claude.ai apple-touch-icon, chatgpt.com favicon-180,
+     * gemini.google.com manifest icon gstatic). Situs bebas lain
+     * tetap ikon huruf generik. 0 = bukan preset brand.
+     */
+    private fun brandIconRes(url: String): Int =
+        when (siteHost(url).removePrefix("www.")) {
+            "claude.ai" -> R.drawable.brand_claude
+            "chatgpt.com" -> R.drawable.brand_chatgpt
+            "gemini.google.com" -> R.drawable.brand_gemini
+            else -> 0
+        }
+
+    /** Ikon kartu logo asli brand, atau null bila bukan preset. */
+    private fun brandIconView(url: String, sizeDp: Int): ImageView? {
+        val res = brandIconRes(url)
+        if (res == 0) return null
+        val host = siteHost(url).removePrefix("www.")
+        return ImageView(this).apply {
+            setImageResource(res)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            // ChatGPT mark hitam di atas putih; Gemini spark di
+            // atas gelap; Claude ikonnya sudah kotak penuh.
+            background = roundedBg(
+                when (host) {
+                    "chatgpt.com" -> Color.WHITE
+                    "gemini.google.com" -> Color.parseColor("#17171d")
+                    else -> Color.TRANSPARENT
+                }, 12)
+            val pad = if (host == "claude.ai") 0 else dp(4)
+            setPadding(pad, pad, pad, pad)
+            contentDescription = "Logo asli $host"
+            layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+        }
+    }
+
+    /**
      * Daftar akun di dashboard: avatar, nama + status jujur,
      * bar Weekly/Bonus, pin/edit/hapus, lalu tombol
      * + Tambah situs + Impor. Dashboard sendiri yang scroll.
@@ -1984,7 +2044,7 @@ class MainActivity : AppCompatActivity() {
         val visible = visibleAccounts()
         if (accounts.isEmpty()) {
             container.addView(label(
-                s("Belum ada situs. Ketuk + Tambah situs, isi nama + URL target web sendiri. Tiap situs sesinya terpisah total.",
+                s("Belum ada situs. Ketuk + Tambah situs, pilih cepat Claude/ChatGPT/Gemini atau isi nama + URL target web sendiri. Tiap situs sesinya terpisah total.",
                   "No sites yet. Tap + Add site and enter your own name + target URL. Each site has a fully separate session."),
                 14f, color = inkSecondary
             ).apply { setPadding(dp(4), dp(10), dp(4), dp(10)) })
@@ -2481,6 +2541,7 @@ class MainActivity : AppCompatActivity() {
                     switchAccount(account.id)
                 }
             }
+            val brandIcon = brandIconView(account.url, 48)
             val avatarData = avatarByAccount[account.id]
             val bmp = try {
                 if (!avatarData.isNullOrBlank() && avatarData.contains(",")) {
@@ -2490,7 +2551,9 @@ class MainActivity : AppCompatActivity() {
                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                 } else null
             } catch (e: Exception) { null }
-            if (bmp != null) {
+            if (brandIcon != null) {
+                row.addView(brandIcon)
+            } else if (bmp != null) {
                 row.addView(ImageView(this).apply {
                     setImageBitmap(bmp)
                     scaleType = ImageView.ScaleType.CENTER_CROP
@@ -2660,6 +2723,7 @@ class MainActivity : AppCompatActivity() {
         // Badge angka belum-dicek: kejadian approval/agent
         // selesai yang terdeteksi watcher akun ON ini, reset saat
         // akun dibuka. Akun OFF tidak bertambah (watcher mati).
+        val brandIcon = brandIconView(account.url, 36)
         val avatarData = avatarByAccount[account.id]
         val bmp = try {
             if (!avatarData.isNullOrBlank() && avatarData.contains(",")) {
@@ -2667,7 +2731,9 @@ class MainActivity : AppCompatActivity() {
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
             } else null
         } catch (e: Exception) { null }
-        if (bmp != null) {
+        if (brandIcon != null) {
+            head.addView(brandIcon)
+        } else if (bmp != null) {
             head.addView(ImageView(this).apply {
                 setImageBitmap(bmp); scaleType = ImageView.ScaleType.CENTER_CROP
                 layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
@@ -5876,12 +5942,18 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** Form nama + URL situs. URL divalidasi normalizeSiteUrl. */
+    /**
+     * Form nama + URL situs. URL divalidasi normalizeSiteUrl.
+     * [showPresetQuickPick] (Tambah situs saja): tombol cepat
+     * Claude/ChatGPT/Gemini mengisi nama+URL preset; nama dibuat
+     * unik ("Claude 2") bila sudah dipakai, tetap bisa diedit bebas.
+     */
     private fun siteFormDialog(
         title: String,
         initialName: String,
         initialUrl: String,
         positive: String,
+        showPresetQuickPick: Boolean = false,
         onOk: (String, String) -> Unit
     ) {
         val nameInput = EditText(this).apply {
@@ -5899,6 +5971,39 @@ class MainActivity : AppCompatActivity() {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), 0)
+            if (showPresetQuickPick) {
+                val quickRow = LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                }
+                for (preset in PRESET_SITES) {
+                    quickRow.addView(
+                        smallButton(preset.name) {
+                            nameInput.setText(uniqueSiteName(
+                                preset.name, accounts.map { it.name }))
+                            nameInput.setSelection(nameInput.text.length)
+                            urlInput.setText(preset.url)
+                            urlInput.error = null
+                        }.apply {
+                            val res = brandIconRes(preset.url)
+                            if (res != 0) {
+                                val d = androidx.core.content.ContextCompat
+                                    .getDrawable(this@MainActivity, res)
+                                d?.setBounds(0, 0, dp(22), dp(22))
+                                setCompoundDrawables(d, null, null, null)
+                                compoundDrawablePadding = dp(6)
+                            }
+                        },
+                        LinearLayout.LayoutParams(
+                            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                            .apply {
+                                if (preset != PRESET_SITES.last()) {
+                                    marginEnd = dp(8)
+                                }
+                            }
+                    )
+                }
+                addView(quickRow)
+            }
             addView(nameInput); addView(urlInput)
         }
         val dialog = AlertDialog.Builder(this)
@@ -5938,7 +6043,8 @@ class MainActivity : AppCompatActivity() {
             s("Tambah situs", "Add site"),
             s("Situs ${accounts.size + 1}", "Site ${accounts.size + 1}"),
             "",
-            s("Tambah", "Add")
+            s("Tambah", "Add"),
+            showPresetQuickPick = true
         ) { name, url ->
             val account = Account(UUID.randomUUID().toString(), name, url = url)
             accounts.add(account)

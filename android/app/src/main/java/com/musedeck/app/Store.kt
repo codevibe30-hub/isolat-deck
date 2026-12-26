@@ -86,6 +86,17 @@ class Store(context: Context) {
         }
     }
 
+    /**
+     * Penanda sekali-jalan preset Claude/ChatGPT/Gemini (v1.0.1).
+     * Sekali true, preset tidak pernah ditambahkan lagi otomatis —
+     * termasuk bila pengguna menghapus kartu presetnya. Persisten
+     * di SharedPreferences: selamat restart + install-over update.
+     */
+    var presetSitesSeeded: Boolean
+        get() = prefs.getBoolean(KEY_PRESET_SITES_SEEDED, false)
+        set(value) = prefs.edit()
+            .putBoolean(KEY_PRESET_SITES_SEEDED, value).apply()
+
     fun saveAccounts(accounts: List<Account>) {
         val arr = JSONArray()
         for (a in accounts) {
@@ -635,6 +646,7 @@ class Store(context: Context) {
         private const val MAX_AVATAR_CHARS = 512 * 1024
         private const val KEY_ALIAS = "musedeck-conf-key"
         private const val KEY_ACCOUNTS = "accounts"
+        private const val KEY_PRESET_SITES_SEEDED = "presetSitesSeededV101"
         private const val KEY_ACTIVE_ACCOUNT = "activeAccountId"
         private const val KEY_HEADING_LABEL = "heading_label"
         private const val KEY_CATEGORIES = "categories"
