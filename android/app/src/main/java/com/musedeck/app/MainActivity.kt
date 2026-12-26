@@ -7,6 +7,7 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
@@ -28,6 +29,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.inputmethod.InputMethodManager
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
@@ -125,7 +127,7 @@ class MainActivity : AppCompatActivity() {
     private var vpnWasFailed = false
     private var pendingConnectProfile: VpnProfile? = null
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
-    private var popupDialog: AlertDialog? = null
+    private var popupOverlay: LinearLayout? = null
     private var popupWebView: WebView? = null
     private val pendingBlobDownloads =
         java.util.concurrent.ConcurrentHashMap<String, PendingBlobDownload>()
@@ -3849,9 +3851,52 @@ class MainActivity : AppCompatActivity() {
         web.addJavascriptInterface(
             BlobDownloadBridge(accountId), "MuseDeckDownload"
         )
+        // Keyboard: sinyal fokus kolom dari halaman -> native
+        // requestFocus + showSoftInput eksplisit. Script hanya
+        // mengirim sinyal fokus, tidak membaca nilai kolom.
+        web.addJavascriptInterface(
+            KeyboardBridge(web), "MuseDeckKeyboard"
+        )
+        installKeyboardFocusScript(web)
         installDownloadNameCapture(web)
         installMediaLongPress(web, accountId)
         applyIsolation(web)
+    }
+
+    private inner class KeyboardBridge(private val web: WebView) {
+        @JavascriptInterface
+        fun inputFocused() {
+            runOnUiThread { showKeyboardFor(web) }
+        }
+    }
+
+    private fun showKeyboardFor(web: WebView) {
+        if (!web.isAttachedToWindow) return
+        if (!web.hasFocus()) web.requestFocus()
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE)
+            as? InputMethodManager ?: return
+        if (!imm.showSoftInput(web, InputMethodManager.SHOW_IMPLICIT)) {
+            // IME kadang belum siap sesaat sesudah popup tampil;
+            // coba sekali lagi sesudah layout stabil.
+            web.postDelayed({
+                if (web.isAttachedToWindow) {
+                    if (!web.hasFocus()) web.requestFocus()
+                    imm.showSoftInput(web, InputMethodManager.SHOW_IMPLICIT)
+                }
+            }, 120)
+        }
+    }
+
+    private fun installKeyboardFocusScript(web: WebView) {
+        if (!WebViewFeature.isFeatureSupported(
+                WebViewFeature.DOCUMENT_START_SCRIPT
+            )
+        ) {
+            return
+        }
+        WebViewCompat.addDocumentStartJavaScript(
+            web, KEYBOARD_FOCUS_SCRIPT, setOf("*")
+        )
     }
 
     // ---------------- Privacy isolation + tes kebocoran ----------------
@@ -4273,7 +4318,7 @@ class MainActivity : AppCompatActivity() {
             vpnSection.visibility == View.VISIBLE
         val wasSettingsOpen = ::settingsSection.isInitialized &&
             settingsSection.visibility == View.VISIBLE
-        popupDialog?.dismiss()
+        closePopup()
         clearTourHighlight()
         tourOverlay = null
         tourOnDone = null
@@ -5030,7 +5075,10 @@ class MainActivity : AppCompatActivity() {
             flushCookies()
             touchAccount(accountId, url)
             // Isolat Deck: tidak ada bridge/probe/autofill Muse;
-            // halaman bebas dibiarkan apa adanya.
+            // halaman bebas dibiarkan apa adanya. Script fokus
+            // keyboard dipasang ulang sebagai fallback bila
+            // document-start tidak tersedia (idempotent).
+            view?.evaluateJavascript(KEYBOARD_FOCUS_SCRIPT, null)
         }
     }
 
@@ -5058,11 +5106,48 @@ class MainActivity : AppCompatActivity() {
                 profile.cookieManager.setAcceptThirdPartyCookies(popup, true)
             }
             configureWebView(popup, accountId, isPopup = true)
+            closePopup()
             popupWebView = popup
-            popupDialog = AlertDialog.Builder(this@MainActivity)
-                .setView(popup)
-                .setOnDismissListener { closePopup() }
-                .show()
+            // Popup auth (login Google dll.) TIDAK lagi di
+            // AlertDialog: window dialog terpisah membuat IME
+            // tidak nyambung ke WebView di sebagian perangkat
+            // (keyboard tidak keluar saat mengetuk kolom Gmail),
+            // dan inset IME activity tidak berlaku di sana.
+            // Overlay layar penuh di window activity yang sama:
+            // fokus, IME, dan padding inset keyboard berlaku
+            // persis seperti WebView utama.
+            val overlay = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(canvas)
+                isClickable = true
+            }
+            val bar = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16), dp(8), dp(12), dp(8))
+            }
+            bar.addView(label(s("Masuk", "Sign in"), 17f, bold = true).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                )
+            })
+            bar.addView(smallButton(s("Tutup", "Close")) { closePopup() })
+            overlay.addView(bar)
+            overlay.addView(
+                popup,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+                )
+            )
+            popupOverlay = overlay
+            (rootFrame ?: webContainer).addView(
+                overlay,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
+            popup.post { popup.requestFocus() }
             val transport = resultMsg?.obj as? WebView.WebViewTransport
             transport?.webView = popup
             resultMsg?.sendToTarget()
@@ -5917,11 +6002,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun closePopup() {
-        popupDialog?.setOnDismissListener(null)
-        popupDialog?.dismiss()
-        popupDialog = null
+        popupOverlay?.let { overlay ->
+            (overlay.parent as? ViewGroup)?.removeView(overlay)
+        }
+        popupOverlay = null
         popupWebView?.destroy()
         popupWebView = null
+        activeWebView()?.requestFocus()
     }
 
     private fun isInAppHost(host: String?): Boolean = !host.isNullOrBlank()

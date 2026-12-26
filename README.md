@@ -21,6 +21,12 @@ sendiri oleh pengguna.
   diketuk/ditampilkan dan inset IME ditangani sendiri
   (edge-to-edge targetSdk 35), jadi mengetuk kolom input
   memunculkan keyboard dan kolomnya tidak ketutup bar bawah.
+- Keyboard popup login (v1.0.3): popup auth (mis. "Lanjutkan
+  dengan Google") tidak lagi di AlertDialog (window terpisah,
+  IME tidak nyambung ke WebView di sebagian perangkat) melainkan
+  overlay layar penuh di window activity yang sama, plus sinyal
+  fokus kolom dari halaman memicu showSoftInput eksplisit.
+  Script fokus hanya mengirim sinyal, tidak membaca isi kolom.
 - Tambah situs: nama + URL bebas (http/https; tanpa skema otomatis
   https://). Edit nama/URL dan hapus situs bisa.
 - Tambah banyak (bulk): nama dasar + URL + jumlah 1-100, penomoran
