@@ -3797,8 +3797,7 @@ class MainActivity : AppCompatActivity() {
             )
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
-    @SuppressLint("ClickableViewAccessibility")
+    @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
     private fun configureWebView(
         web: WebView,
         accountId: String,
